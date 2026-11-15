@@ -69,7 +69,7 @@ Evaluando sus errores angulares modelo las velicidades:
             Angular: W = 2 · error_cercano
             
             Lineal V = VELOCIDAD_MAXIMA * factor_giro * factor_curva
-El factor de giro reduce la velocidad si el coche está muy desalineado con el punto cercano, y el factor de curva la reduce si el punto lejano indica una curva próxima. Ambos tienen un mínimo para que el coche no se pare. Así el coche va rápido en las rectas y frena antes de las curvas..
+El factor de giro reduce la velocidad si el coche está muy desalineado con el punto cercano, y el factor de curva la reduce si el punto lejano indica una curva próxima. Ambos tienen un mínimo para que el coche no se pare. Así el coche va rápido en las rectas y frena antes de las curvas.
 
 ¿Cómo se cuando he llegado? Cuando la distancia entre el coche y el destino es menor que un umbral, se dará por alcanzado y pedirá otro destino. Si se marca uno nuevo en mitad del trayecto, el coche se para, replanifica desde su posición actual y continúa.
 
