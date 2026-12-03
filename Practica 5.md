@@ -148,6 +148,6 @@ Normalizamos los ángulos para que los giros entre 180 y -180 sean los más ópt
 
 La exploración es reactiva y casi aleatoria (esquivar y girar). No hay condición de parada ni garantía de cubrir todo el almacén.
 
-Antes de este algoritmo investigué otros como las fronteras. el problema era que en el momento que detectaba un obstáculo se quedaba dando vueltas sobre él. La navegación de corta césped tenía la limitación de una vez encontraba una pared volvía a hacer el mismo recorrido en sentido contrario. Por tanto, aunque  tuviésemos también un mapa donde guardaba lo que se había visitado o no, volvía a visitarlo todo.
+Antes de este algoritmo, investigué otros como las fronteras. el problema era que en el momento que detectaba un obstáculo se quedaba dando vueltas sobre él. La navegación de corta césped tenía la limitación de una vez encontraba una pared volvía a hacer el mismo recorrido en sentido contrario. Por tanto, aunque  tuviésemos también un mapa donde guardaba lo que se había visitado o no, volvía a visitarlo todo.
 
 Al final, elegí este porque al ser aleatorio puedes guardar la información de celdas ya obtenidas y condicionar el giro a otras zonas no visitadas. 
