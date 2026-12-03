@@ -17,7 +17,7 @@ Se convinan dos funcionalidades:
 
 Se obtiene la posición y la orientación del robot con la odometría.
 
-Se leen las 360 medidas del LIDAR.
+Se leen las medidas del LIDAR.
 
 Se limpian las distancias para eliminar valores no válidos.
 
@@ -25,13 +25,11 @@ Se analiza el entorno para decidir el siguiente movimiento.
 
 Se actualiza el mapa, pero solo si el robot se ha movido o girado lo suficiente.
 
-Cada cierto número de ciclos se convierte el mapa a imagen y se muestra en pantalla.
-
 **Implementación:**
 
 *Bayes*
 
-El mapa se construye como una rejilla de ocupación en la que cada celda almacena su log-odds, l = ln(p/(1−p)). La regla de Bayes se reduce a una suma. Esto es muy útil aquí, porque en cada actualización se procesan 180 rayos láser y cada rayo modifica cientos de celdas. Además, L = 0 equivale a prob = 0,5, es decir, a una celda desconocida, y por eso el mapa se inicializa con np.zeros: el robot parte sin ninguna información previa sobre el entorno.
+El mapa se construye como una rejilla de ocupación en la que cada celda almacena su log-odds, l = ln(p/(1−p)). La regla de Bayes se reduce a una suma. Esto es muy útil aquí, porque en cada actualización se procesan los rayos láser y cada rayo modifica cientos de celdas. Además, L = 0 equivale a prob = 0,5, es decir, a una celda desconocida, y por eso el mapa se inicializa con np.zeros: el robot parte sin ninguna información previa sobre el entorno.
 
 Los pesos elegidos son 1.2 para ocupado y -0.4 para libre. Cada rayo atraviesa muchas celdas libres, pero solo su celda final se marca como ocupada, y únicamente si la distancia medida es menor que el rango máximo. Si ambos pesos fueran iguales, las celdas de una pared, que reciben una sola suma por rayo, se verían compensadas por los rayos que pasan cerca de ellas, y los obstáculos se difuminarían. Con una proporción 3:1, una detección de obstáculo equivale a tres observaciones de espacio libre. Así, los obstáculos reales se consolidan al verse varias veces desde distintas posiciones, mientras que una lectura errónea aislada pierde peso.
 
@@ -40,7 +38,7 @@ Los límites -5 y 5 para evitar una saturación y situaciones irreversibles.
 *Lidar*
 
 La función lecturas_lidar() recibe las 360 medidas crudas y devuelve una lista limpia. Si una medida es None, infinita o menor o igual que 0, se interpreta como "no hay obstáculo" y se sustituye por el alcance máximo. Las medidas mayores que el alcance máximo también se recortan a ese valor. Así se obtiene una lista de distancias fiable que se usa tanto para navegar como para construir el mapa.
-También establezco distancias de seguridad para evitar que se estampe, el robot retroce durante unos ciclos y gira 
+También establezco distancias de seguridad para evitar que se estampe, el robot retroce durante unos ciclos y gira. 
 
 Para controlar el movimiento, se dividen los valores del LIDAR en sectores según el ángulo:
 
@@ -128,10 +126,55 @@ Cada cierto número de ciclos (TICKS_REVISAR_ATASCO) se compara la posición act
 
 <img width="1408" height="768" alt="imagen" src="https://github.com/user-attachments/assets/80f6d932-4e26-4dc8-abb2-343871c45cd2" />
 
+**Nave pequeña**
+
+*Low*
+
+<img width="464" height="376" alt="Lowpequeño" src="https://github.com/user-attachments/assets/29929c4e-1b5c-4809-913f-fd1245ef7934" />
 
 
 
-Detalles: 
+https://github.com/user-attachments/assets/53f4b89b-8637-4dd8-bd62-dbee7f63a5d2
+
+
+
+*Medium*
+
+<img width="485" height="292" alt="Mediumpequeño" src="https://github.com/user-attachments/assets/497cc5c4-d765-460f-ad2b-171cb1007833" />
+
+
+
+https://github.com/user-attachments/assets/1394e3a8-f85a-4204-b510-68fe11fd4ec4
+
+
+
+*High*
+
+<img width="277" height="253" alt="Highpequeño" src="https://github.com/user-attachments/assets/4ccb0fd5-7359-4440-88d7-c8456e90ee0c" />
+
+
+
+https://github.com/user-attachments/assets/a86d8e09-2816-4bba-b1f1-28e2d127f771
+
+
+
+**Nave grande**
+
+*Low*
+
+<img width="591" height="319" alt="Lowgrande" src="https://github.com/user-attachments/assets/276e34d3-6038-4a29-a367-aa8e80034a55" />
+
+*Medium*
+
+<img width="1466" height="392" alt="Mediumgrande" src="https://github.com/user-attachments/assets/130e1081-c752-4295-a43b-876e259766dd" />
+
+*High*
+
+<img width="1037" height="399" alt="Highgrande" src="https://github.com/user-attachments/assets/213d03a4-d327-4e39-8eb9-ae644edfa698" />
+
+Se puede observar que a mayor ruido, peor es la creación del mapa.
+
+**Detalles:**
 
 Normalizamos los ángulos para que los giros entre 180 y -180 sean los más optimos, es decir, que gire en el sentido más corto.
 
@@ -140,6 +183,3 @@ La exploración es reactiva y casi aleatoria (esquivar y girar). No hay condici�
 Antes de este algoritmo investigue otros como las fronteras. el problema era que en el momento que detectaba un obstáculo se quedaba dando vuektas sobre él. La navegación de corta césped tenía la limitación de una vez encontraba una pared volvía a hacer el mismo recorrido en sentido contrario. Por tanto, aunque  tuviésemos también un mapa donde guardaba lo que se había visitado o no, volvía a visitarlo todo.
 
 Al final, elegí este porque al ser aleatorio puedes guardar la información de celdas ya obtenidas y condicionar el giro a otras zonas no visitadas. 
-
-
-Videos de pruebas con otros algoritmos
