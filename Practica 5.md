@@ -1,6 +1,9 @@
 ## Laser Mapping
 
-El objetivo de la práctica es crear un algoritmo de exploración y navegación para construir un mapa de una nave desconocida utilizando Odom y el LIDAR.
+El objetivo de la práctica es crear un algoritmo de exploración y navegación para construir un mapa de una nave desconocida utilizando la odometría y el LIDAR.
+
+<img width="1408" height="768" alt="imagen" src="https://github.com/user-attachments/assets/7d51da17-fe5e-44b6-8f03-86f0abdc4e60" />
+
 
 El robot se desplaza por el suelo de los almacenes, detectando los obstáculos, reaccionando ante ellos, identifica las zonas libres y actualiza un mapa que representa la probabilidad de que cada posición esté ocupada.
 
@@ -8,35 +11,68 @@ Se convinan dos funcionalidades:
 
  - Construcción del mapa: utiliza las mediciones del LIDAR y la posición estimada del robot para actualizar una cuadrícula probabilística.
 
- - Exploración autónoma: controla el movimiento del robot mediante una máquina de estados que permite avanzar, retroceder y girar para evitar obstáculos.
+ - Exploración autónoma: controla el movimiento mediante una máquina de estados (avanzar, retroceder y girar) para evitar obstáculos.
+   
+**Idea:**
 
-Idea:
+Se obtiene la posición y la orientación del robot con la odometría.
 
- - Se obtiene la posición y orientación del robot mediante la odometría.
+Se leen las 360 medidas del LIDAR.
 
- - Se leen las mediciones del LIDAR.
+Se limpian las distancias para eliminar valores no válidos.
 
- - Se procesan las distancias para eliminar valores no válidos.
+Se analiza el entorno para decidir el siguiente movimiento.
 
- - Se analiza el entorno para decidir el siguiente movimiento.
+Se actualiza el mapa, pero solo si el robot se ha movido o girado lo suficiente.
 
- - Se actualiza el mapa cuando el robot se ha desplazado o girado un mínimo.
+Cada cierto número de ciclos se convierte el mapa a imagen y se muestra en pantalla.
 
- - Se crea el mapa de probabilidades.
+**Implementación:**
 
-Implementación:
+*Bayes*
 
-El mapa se construye como una rejilla de ocupación en la que cada celda almacena su log-odds, l = ln(p/(1−p)). Con esta representación, la regla de Bayes para integrar una nueva medición se reduce a una suma, lo que resulta muy adecuado en este proyecto, donde en cada actualización se procesan decenas de rayos láser y cada rayo modifica cientos de celdas. Además, l = 0 equivale a p = 0,5, es decir, a una celda desconocida, y por eso el mapa se inicializa con np.zeros: el robot parte sin ninguna información previa sobre el entorno.
+El mapa se construye como una rejilla de ocupación en la que cada celda almacena su log-odds, l = ln(p/(1−p)). La regla de Bayes se reduce a una suma. Esto es muy útil aquí, porque en cada actualización se procesan 180 rayos láser y cada rayo modifica cientos de celdas. Además, L = 0 equivale a prob = 0,5, es decir, a una celda desconocida, y por eso el mapa se inicializa con np.zeros: el robot parte sin ninguna información previa sobre el entorno.
 
-Los pesos elegidos (+1,2 para ocupado y −0,4 para libre) reflejan la asimetría del propio sensor. Cada rayo atraviesa muchas celdas libres, pero solo su celda final se marca como ocupada, y únicamente si la distancia medida es menor que el rango máximo (RANGO_MAX_LASER). Si ambos pesos fueran iguales, las celdas de una pared, que reciben una sola suma por rayo, se verían compensadas por los rayos que pasan cerca de ellas, y los obstáculos se difuminarían. Con una proporción 3:1, una detección de obstáculo equivale a tres observaciones de espacio libre, de modo que los obstáculos reales se consolidan al ser vistos repetidamente desde distintas posiciones, mientras que una lectura espuria aislada pierde peso frente a las lecturas coherentes. En términos de probabilidad, una sola detección lleva la celda a ≈0,77 y una sola observación libre a ≈0,40: ningún dato aislado da certeza, y esta se obtiene por acumulación.
+Los pesos elegidos son 1.2 para ocupado y -0.4 para libre. Cada rayo atraviesa muchas celdas libres, pero solo su celda final se marca como ocupada, y únicamente si la distancia medida es menor que el rango máximo. Si ambos pesos fueran iguales, las celdas de una pared, que reciben una sola suma por rayo, se verían compensadas por los rayos que pasan cerca de ellas, y los obstáculos se difuminarían. Con una proporción 3:1, una detección de obstáculo equivale a tres observaciones de espacio libre. Así, los obstáculos reales se consolidan al verse varias veces desde distintas posiciones, mientras que una lectura errónea aislada pierde peso.
 
-Los límites ±5,0 (p ≈ 0,993 y 0,007) evitan que las celdas se saturen de forma irreversible. Con un paso libre de −0,4, una celda saturada como ocupada necesita unas 13 observaciones libres para volver a la incertidumbre (5/0,4 ≈ 12,5), en lugar de cientos. Esto da margen para corregir errores acumulados de odometría o cambios en el entorno, y el np.clip tras cada actualización mantiene los valores acotados en float32.
+Los límites -5 y 5 para evitar una saturación y situaciones irreversibles.
 
-Estas decisiones teóricas se complementan con dos decisiones de implementación. Primero, solo se actualiza el mapa cuando el robot se ha desplazado más de DIST_MIN_MOVIMIENTO o ha girado más de ANGULO_MIN_GIRO. El modelo bayesiano asume que las mediciones son independientes; si el robot está parado y se integra la misma lectura una y otra vez, se cuenta la misma información varias veces y las celdas se saturan con una confianza injustificada. Segundo, usar un rayo de cada dos reduce el coste computacional con poca pérdida de información, porque rayos contiguos recorren celdas casi idénticas.
+*Lidar*
 
-El mapa es una matriz de celdas, su valor 0 es la probabilidad de ocupación del 50%, incertidumbre. El mapa utiliza valores probabilísticos que permiten acumular información procedente de diferentes mediciones.
-
+La función lecturas_lidar() recibe las 360 medidas crudas y devuelve una lista limpia. Si una medida es None, infinita o menor o igual que 0, se interpreta como "no hay obstáculo" y se sustituye por el alcance máximo. Las medidas mayores que el alcance máximo también se recortan a ese valor. Así se obtiene una lista de distancias fiable que se usa tanto para navegar como para construir el mapa.
 También establezco distancias de seguridad para evitar que se estampe, el robot retroce durante unos ciclos y gira 
+
+Para controlar el movimiento, se dividen los valores del LIDAR en sectores según el ángulo:
+
+- Frente: se usa distancia_minima, para reaccionar ante el obstáculo más cercano.
+  
+- Izquierda y derecha: se usa distancia_media para saber qué lado tiene más espacio libre.
+
+Con obtener_distancias obtenemos los valores del sector pedido, distancia_minima y distancia_media calculan el mínimo y la media sobre esa lista.
+
+*Mapa*
+
+Se calcula la celda del robot en el mapa.
+
+Para cada rayo (uno de cada dos), se obtiene su ángulo respecto al robot y se suma la orientación del robot para tener el ángulo absoluto en el mundo.
+
+Conocidas la distancia y el ángulo absoluto, se calculan las coordenadas del extremo del rayo, que se pasan a píxeles. Así tenemos la celda inicial y la final de cada rayo.
+
+Para saber qué celdas atraviesa, se usa una interpolación lineal entre la celda inicial y la final, generando las columnas y filas intermedias.
+
+Todas las celdas del recorrido, menos la última, se consideran libres y se les suma PESO_LIBRE.
+
+Se comprueba si el rayo ha detectado un obstáculo antes del alcance máximo 
+
+  toca_obstaculo = distancia > 0.0 and distancia < RANGO_MAX_LASER
+
+Si es así, la celda final se considera ocupada y se le suma PESO_OCUPADO. Si la distancia coincide con el alcance máximo, no se puede asegurar que haya un objeto. En ese caso solo se marcan como libres las celdas atravesadas y la celda final no se modifica.
+
+*Exploración y navegación*
+
+Además de construir el mapa, el robot se desplaza de forma segura evitando obstáculos. Para ello se usa una máquina de estados (paso_exploracion) que decide el comportamiento según el LIDAR y la odometría.
+
+Tiene tres estados: AVANZAR, para el movimiento normal; RETROCEDER, para las maniobras de retroceso; y GIRAR, para cambiar de dirección. El robot pasa de uno a otro según la distancia a los obstáculos y su orientación actual.
 
 Si el robot se "atasca", es decir esta en el estado de avanzar pero en un tiempo no recorre distancia, se inicia una maniobra de recuperación
 
@@ -68,40 +104,42 @@ Sistema de exploración y navegación autónoma
 
 Además de construir el mapa del entorno, se ha implementado un sistema de navegación autónoma que permite al robot desplazarse de forma segura evitando obstáculos. Para ello, se desarrolló una máquina de estados encargada de gestionar el comportamiento del robot en función de la información proporcionada por el sensor LIDAR y por la odometría.
 
-El sistema se organiza en tres estados principales: FORWARD, utilizado para el avance normal; BACK, encargado de realizar maniobras de retroceso; y TURN, destinado a efectuar cambios de dirección. La transición entre estos estados se realiza dinámicamente según la distancia a los obstáculos detectados y la orientación actual del robot.
+Tiene tres estados: AVANZAR, para el movimiento normal; RETROCEDER, para las maniobras de retroceso; y GIRAR, para cambiar de dirección. El robot pasa de uno a otro según la distancia a los obstáculos y su orientación actual.
 
-Estado FORWARD
+Estado AVANZAR
 
-Durante el estado de avance, el robot supervisa continuamente la distancia existente en la zona frontal. Si no se detectan obstáculos próximos, continúa desplazándose hacia delante con una velocidad lineal constante y sin aplicar velocidad angular.
+El robot mira continuamente la distancia mínima del frente. Si no hay obstáculos cerca, avanza a velocidad constante sin girar.
 
-Cuando aparece un obstáculo a una distancia moderada, el sistema analiza el espacio disponible a ambos lados del robot. Comparando las distancias medias medidas en la parte izquierda y derecha, selecciona la dirección que ofrece una mayor zona libre para realizar una maniobra evasiva. Antes de iniciar el giro, el robot pasa temporalmente al estado de retroceso con el fin de aumentar el margen de maniobra y reducir el riesgo de impacto.
+Si aparece un obstáculo a distancia moderada, compara las distancias medias de la izquierda y de la derecha y elige el lado con más espacio libre. Antes de girar pasa al estado de retroceso, para ganar margen y no chocar.
 
-Si el obstáculo se encuentra muy próximo, el sistema considera que existe un elevado riesgo de colisión. En esta situación, el robot inicia inmediatamente una maniobra de retroceso para alejarse del obstáculo antes de replantear la trayectoria.
+Si el obstáculo está muy cerca, hay riesgo alto de choque. El robot retrocede inmediatamente para alejarse y replantear la trayectoria.
 
-Estado BACK
+Estado RETROCEDER
 
-En el estado de retroceso, el robot se desplaza hacia atrás manteniendo una trayectoria recta, sin realizar ningún movimiento de giro. Esta maniobra se ejecuta durante un tiempo determinado mediante un temporizador interno que controla la duración de la acción.
+El robot va hacia atrás en línea recta, sin girar, durante TICKS_RETROCESO ciclos, controlados por un temporizador. Al terminar, calcula la orientación objetivo: un giro hacia la izquierda o la derecha según la decisión anterior. Después pasa al estado de giro.
 
-Una vez finalizado el retroceso, el sistema calcula una nueva orientación objetivo para el robot. Dicha orientación corresponde a un giro aproximado de noventa grados respecto a la dirección actual, pudiendo realizarse tanto hacia la izquierda como hacia la derecha según la decisión tomada previamente. Con ello se busca orientar el robot hacia una zona potencialmente más despejada del entorno.
+Estado GIRAR
 
-Estado TURN
-
-Tras completar el retroceso, el robot entra en el estado de giro. En esta fase permanece prácticamente en la misma posición mientras modifica su orientación hasta alcanzar la dirección objetivo calculada anteriormente.
-
-El sistema evalúa continuamente el error angular entre la orientación actual y la deseada. Mientras exista una diferencia significativa, el robot continúa girando en el sentido seleccionado. El proceso finaliza cuando la orientación alcanzada es suficientemente próxima a la deseada o cuando se alcanza el tiempo máximo permitido para la maniobra. Una vez completado el giro, el robot vuelve al estado de avance para continuar con la exploración del entorno.
+El robot se queda prácticamente en el mismo sitio y gira hasta la orientación objetivo. En cada ciclo calcula el error angular entre la orientación actual y la deseada. El giro termina cuando el error es menor de 5° o cuando se acaba el tiempo máximo (MAX_TICKS_GIRO). Después vuelve a AVANZAR.
 
 Detección y recuperación de atascos
 
-Además de evitar obstáculos, el sistema incorpora un mecanismo de detección de atascos destinado a identificar situaciones en las que el robot no logra avanzar correctamente. Para ello, se almacena periódicamente una posición de referencia obtenida mediante la odometría y se compara con la posición actual tras un determinado número de ciclos de ejecución.
+Cada cierto número de ciclos (TICKS_REVISAR_ATASCO) se compara la posición actual con una posición de referencia guardada con la odometría. Si el robot está en AVANZAR y ha recorrido menos de AVANCE_MIN_NO_ATASCADO, se entiende que está bloqueado por un obstáculo o por la forma del entorno. Entonces pasa a RETROCEDER, y se reinician la referencia y el contador. Es un método sencillo, basado solo en la odometría, pero eficaz para que el robot se libere sin ayuda externa.
 
-Si durante ese intervalo el desplazamiento realizado es demasiado pequeño y el robot se encuentra en fase de avance, se interpreta que puede haberse quedado bloqueado por algún obstáculo o por la propia geometría del entorno. Ante esta situación, el sistema activa automáticamente una maniobra de recuperación.
+<img width="1408" height="768" alt="imagen" src="https://github.com/user-attachments/assets/80f6d932-4e26-4dc8-abb2-343871c45cd2" />
 
-La estrategia consiste en cambiar al estado de retroceso y reiniciar los temporizadores y referencias de posición. Gracias a este procedimiento, el robot puede intentar liberarse de zonas problemáticas y continuar la exploración sin necesidad de intervención externa. Aunque se trata de un método sencillo basado únicamente en la información de odometría, resulta eficaz para incrementar la robustez y autonomía del sistema de navegación.
+
+
 
 Detalles: 
 
 Normalizamos los ángulos para que los giros entre 180 y -180 sean los más optimos, es decir, que gire en el sentido más corto.
 
-Videos y fotos
+La exploración es reactiva y casi aleatoria (esquivar y girar). No hay condición de parada ni garantía de cubrir todo el almacén.
+
+Antes de este algoritmo investigue otros como las fronteras. el problema era que en el momento que detectaba un obstáculo se quedaba dando vuektas sobre él. La navegación de corta césped tenía la limitación de una vez encontraba una pared volvía a hacer el mismo recorrido en sentido contrario. Por tanto, aunque  tuviésemos también un mapa donde guardaba lo que se había visitado o no, volvía a visitarlo todo.
+
+Al final, elegí este porque al ser aleatorio puedes guardar la información de celdas ya obtenidas y condicionar el giro a otras zonas no visitadas. 
+
 
 Videos de pruebas con otros algoritmos
