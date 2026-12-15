@@ -9,12 +9,25 @@ Cada partícula representa una hipótesis de dónde puede estar el robot y tiene
 
 El robot no conoce su posición con certeza, así que en lugar de guardar un único valor guarda una distribución de probabilidad sobre todas las poses posibles. 
 
-  • Modelo de movimiento probabilístico: el movimiento real nunca es exacto por el ruido, por eso se describe con una función de probabilidad: la distribución se desplaza lo que el robot se ha movido, 
-  pero se ensancha para reflejar la incertidumbre.
++  Un modelo probabilístico de observación láser que compare la lectura real con la teórica desde cada partícula.
+  
++  Un modelo probabilístico de movimiento basado en el movimiento incremental medido con la odometría.
 
-  • Modelo de observación sensorial: da la probabilidad de obtener la lectura actual del sensor si el robot estuviera en cada posible pose.
++  El algoritmo de la ruleta para generar las poblaciones sucesivas.
+  
++  El reinicio de la población en posiciones aleatorias cuando degenere.
+  
++  Un número de partículas adaptativo: menor cuando el robot está bien localizado y mayor cuando está perdido.
+  
++  La a entrega y visualización de la pose estimada en cada iteración.
 
-  • Fusión: se acumula la información de cada instante. En cada observación unos modos de la distribución suben y otros bajan, hasta que la probabilidad se concentra en un único modo: la posición del robot.
+El robot no conoce su posición con certeza, así que en lugar de guardar un único valor guarda una distribución de probabilidad sobre todas las poses posibles.
+
+• Modelo de movimiento probabilístico: el movimiento real nunca es exacto por el ruido, por eso se describe con una función de probabilidad. La distribución se desplaza lo que el robot se ha movido, pero se ensancha para reflejar la incertidumbre.
+
+• Modelo de observación sensorial: da la probabilidad de obtener la lectura actual del sensor si el robot estuviera en cada posible pose.
+
+• Fusión: se acumula la información de cada instante. En cada observación unos modos de la distribución suben y otros bajan, hasta que la probabilidad se concentra en un único modo: la posición del robot.
 
   
 **Filtro de Montecarlo**
@@ -44,13 +57,13 @@ El filtro solo se actualiza si el robot se ha movido. Con el robot quieto, cada 
 
 Cada partícula se mueve con mover_particula.
 
-pesos_todas calcula los pesos con el láser. Se calcula el peso medio w_medio y su versión suavizada.
+calcular_peso calcula el peso de cada partícula con el láser.  Se calcula el peso medio w_medio y su versión suavizada.
 
 Se calcula la pose estimada con las partículas ponderadas.
 
 Degeneración y adaptación.
 
-Remuestreo.
+Remuestreo con la ruleta.
 
 Se muestran las partículas y la pose estimada, y se regula la frecuencia.
 
@@ -60,19 +73,15 @@ El robot avanza si el láser frontal detecta algo a menos de 0.8 m, se para y gi
 
 Se leen los datos y se carga el mapa. El mapa es una tabla de 1012x1012 con blanco (1) es zona libre y negro (0) es pared u obstáculo.
 
-Para saber si un punto del mundo está libre hay que pasarlo a píxel con poseToMap, se hace con una transformación lineal.
-
-Se calcula una vez evaluándola en tres puntos: (0,0), (1,0) y (0,1). De ahí salen el píxel del origen (fila_origen, col_origen) y cuánto cambian fila y columna por cada metro en x e y. 
-
-    fila = int(ORIGEN_FILA + DIF_FX * pos_x + DIF_FY * pos_y)
-    
-    columna = int(ORIGEN_COL + DIF_CX * pos_x + DIF_CY * pos_y)
-
 Se crea una clase para la partícula donde guardamos la posición y el peso. Es la hipótesis: «creo que el robot está aquí, mirando hacia allá, y creo en esto con este peso».
 
 Genera n partículas con x, y y theta aleatorios dentro de los límites del mapa, y solo las acepta si is_free es verdadero (no se colocan dentro de paredes). Todas reciben peso 1/n. 
 
 La odometría entrega la pose acumulada desde la posición inicial. Por eso en cada actualización se calcula el movimiento incremental entre la lectura anterior y la actual.
+
+    distancia     = raíz((x1-x0)² + (y1-y0)²)
+    giro_inicial  = atan2(y1-y0, x1-x0) - yaw0
+    giro_final    = (yaw1 - yaw0) - giro_inicial
 
 La idea es girar, avanzar, girar con el robot y replicar lo mismo sobre las partículas. A cada uno se le suma ruido gaussiano (random.gauss) con desviaciones de 0.02 rad, 0.01 m y 0.02 rad. 
 Este ruido es la parte probabilística del modelo de movimiento: la nube se ensancha un poco al moverse, igual que la incertidumbre real, y cada partícula explora una variante ligeramente distinta. 
@@ -86,7 +95,7 @@ Para cada partícula te preguntas, si el robot estuviera aquí, ¿qué mediría 
   
   +  Probabilidad de cada rayo: con el error = real - teórico
  
-  +  Fusión de rayos: los rayos se consideran independientes, así que sus probabilidades se multiplican (np.prod). Una partícula solo tiene peso alto si encaja en casi todos los rayos.
+  +  Fusión de rayos: se consideran independientes, así que sus probabilidades se multiplican. Una partícula solo tiene peso alto si encaja en casi todos los rayos..
 
 La función devuelve un peso por partícula sin normalizar.
 
@@ -96,7 +105,8 @@ En el remuestreo, cada partícula ocupa un trozo de la ruleta proporcional a su 
 
 Se usa el peso medio w_medio de las partículas antes de normalizar. Si las partículas encajan con el láser, el valor es alto; si nada encaja, es bajo. Las partículas aleatorias actúan como exploradoras: si una cae cerca de la pose real, en la iteración siguiente tendrá un peso enorme y la ruleta la copiará muchas veces. 
 
-[Grabación de pantalla desde 2026-12-12 21-51-54.webm](https://github.com/user-attachments/assets/6c4c627f-6d32-400c-812c-be8e93a2f4a1)
+[Loc.webm](https://github.com/user-attachments/assets/158f5186-8856-4198-a0ba-a13222d1c06a)
+
 
   
 
