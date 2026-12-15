@@ -19,7 +19,7 @@ El robot no conoce su posición con certeza, así que en lugar de guardar un ún
   
 +  Un número de partículas adaptativo: menor cuando el robot está bien localizado y mayor cuando está perdido.
   
-+  La a entrega y visualización de la pose estimada en cada iteración.
++  La entrega y visualización de la pose estimada en cada iteración.
 
 El robot no conoce su posición con certeza, así que en lugar de guardar un único valor guarda una distribución de probabilidad sobre todas las poses posibles.
 
@@ -95,13 +95,13 @@ Para cada partícula te preguntas, si el robot estuviera aquí, ¿qué mediría 
   
   +  Probabilidad de cada rayo: con el error = real - teórico
  
-  +  Fusión de rayos: se consideran independientes, así que sus probabilidades se multiplican. Una partícula solo tiene peso alto si encaja en casi todos los rayos..
+  +  Fusión de rayos: se consideran independientes, así que sus probabilidades se multiplican. Una partícula solo tiene peso alto si encaja en casi todos los rayos.
 
 La función devuelve un peso por partícula sin normalizar.
 
 Para estimar, se coge la partícula con más peso y se calcula la media ponderada por peso de las partículas que están a menos de 1 m de ella. Se calcula antes de remuestrear, mientras los pesos aún tienen información. 
 
-En el remuestreo, cada partícula ocupa un trozo de la ruleta proporcional a su peso, se gira n veces y cada vez se copia la partícula elegida. Las copias reciben un ruido pequeño para que no sean idénticas, y vuelven a peso 1/n. Asi obtenemos muchas copias de las partículas buenas y casi ninguna de las malas.
+En el remuestreo, cada partícula ocupa un trozo de la ruleta proporcional a su peso, se gira n veces y cada vez se copia la partícula elegida. Las copias reciben un ruido pequeño para que no sean idénticas y vuelven a peso 1/n. Asi obtenemos muchas copias de las partículas buenas y casi ninguna de las malas.
 
 Se usa el peso medio w_medio de las partículas antes de normalizar. Si las partículas encajan con el láser, el valor es alto; si nada encaja, es bajo. Las partículas aleatorias actúan como exploradoras: si una cae cerca de la pose real, en la iteración siguiente tendrá un peso enorme y la ruleta la copiará muchas veces. 
 
