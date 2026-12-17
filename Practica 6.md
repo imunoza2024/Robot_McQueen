@@ -105,7 +105,8 @@ En el remuestreo, cada partícula ocupa un trozo de la ruleta proporcional a su 
 
 Se usa el peso medio w_medio de las partículas antes de normalizar. Si las partículas encajan con el láser, el valor es alto; si nada encaja, es bajo. Las partículas aleatorias actúan como exploradoras: si una cae cerca de la pose real, en la iteración siguiente tendrá un peso enorme y la ruleta la copiará muchas veces. 
 
-[Localizacion.webm](https://github.com/user-attachments/assets/3a67e093-9fba-4dd4-8a44-dbd614d66373)
+[Loc.webm](https://github.com/user-attachments/assets/66cb9f03-dce9-4cd1-a6fc-93a692923e55)
+
 
 
 
